@@ -126,7 +126,6 @@
   .config-text code { color: var(--cyan); background: rgba(34,211,238,0.1); padding: 1px 5px; border-radius: 3px; }
   .pin-btn { padding: 18px; border-radius: 12px; border: 1px solid #16162a; background: #0d0d1a; color: #e2e8f0; font-family: 'Bebas Neue', sans-serif; font-size: 24px; cursor: pointer; }
   .pin-btn-blank { padding: 18px; border-radius: 12px; border: 1px solid transparent; background: transparent; cursor: default; }
-  /* Clock log */
   .clock-log-entry { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 8px; }
   .clock-log-user { font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 8px; font-weight: 700; }
   .clock-log-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
@@ -134,10 +133,8 @@
   .clock-log-duration { font-family: 'Bebas Neue', sans-serif; font-size: 20px; }
   .clock-log-note { font-size: 12px; color: var(--muted); font-style: italic; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
   .hours-summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
-  /* Edit form inline */
   .edit-form-box { background: rgba(249,115,22,0.05); border: 1px solid rgba(249,115,22,0.3); border-radius: 12px; padding: 16px; margin-top: 12px; }
   .edit-form-title { font-size: 9px; color: var(--orange); letter-spacing: 0.25em; text-transform: uppercase; margin-bottom: 14px; }
-  /* Clock note modal */
   .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 24px; }
   .modal-box { background: var(--card); border: 1px solid rgba(239,68,68,0.4); border-radius: 16px; padding: 24px; width: 100%; max-width: 340px; }
   .modal-title { font-family: 'Bebas Neue', sans-serif; font-size: 22px; color: var(--red); margin-bottom: 4px; }
@@ -168,7 +165,7 @@
     <div class="sub">Junk Bros FL LLC</div>
     <div class="brand">CREW OS</div>
     <div class="login-divider"></div>
-    <div class="version">v2.3 — Synced</div>
+    <div class="version">v2.4 — Synced</div>
   </div>
   <div style="width:100%;max-width:300px">
     <div style="font-size:9px;color:#4b5563;letter-spacing:0.3em;text-transform:uppercase;text-align:center;margin-bottom:16px">Enter PIN</div>
@@ -186,7 +183,7 @@
     <div class="sub">Junk Bros FL LLC</div>
     <div class="brand">CREW OS</div>
     <div class="login-divider"></div>
-    <div class="version">v2.3 — Synced</div>
+    <div class="version">v2.4 — Synced</div>
   </div>
   <button class="login-btn login-btn-owner" onclick="login('tyler')">
     🔑 Tyler
@@ -194,6 +191,10 @@
   </button>
   <button class="login-btn login-btn-crew" onclick="login('layne')">
     🔧 Layne
+    <span class="btn-role">Crew · Field Access</span>
+  </button>
+  <button class="login-btn login-btn-crew" onclick="login('jack')">
+    🔧 Jack
     <span class="btn-role">Crew · Field Access</span>
   </button>
 </div>
@@ -243,7 +244,7 @@
 })();
 
 // ─── PIN ─────────────────────────────────────────────────────────────────────
-var PINS = { '6400': 'tyler', '1203': 'layne' };
+var PINS = { '6400': 'tyler', '1203': 'layne', '1996': 'jack' };
 var pinEntry = '';
 
 function pinPress(key) {
@@ -317,13 +318,25 @@ var statusColor = function(s) { return s==='completed'?'#22c55e':s==='in-progres
 var isOwner = function() { return currentUser === 'tyler'; };
 var ac = function() { return isOwner() ? '#f97316' : '#22d3ee'; };
 
-// Convert local datetime-local input value to ISO string
+function getUserDisplayName(user) {
+  if (user === 'tyler') return 'Tyler';
+  if (user === 'layne') return 'Layne';
+  if (user === 'jack') return 'Jack';
+  return user;
+}
+
+function getUserColor(user) {
+  if (user === 'tyler') return '#f97316';
+  if (user === 'layne') return '#22d3ee';
+  if (user === 'jack') return '#a78bfa';
+  return '#22d3ee';
+}
+
 function localInputToISO(val) {
   if (!val) return null;
   return new Date(val).toISOString();
 }
 
-// Convert ISO to datetime-local input format
 function isoToLocalInput(iso) {
   if (!iso) return '';
   var d = new Date(iso);
@@ -343,7 +356,7 @@ function saveClockLog() {
 // ─── HOURS STATS ─────────────────────────────────────────────────────────────
 function getHoursStats() {
   var weekAgo = new Date(Date.now() - 7 * 86400000);
-  var users = ['tyler', 'layne'];
+  var users = ['tyler', 'layne', 'jack'];
   var result = {};
   users.forEach(function(u) {
     var userLog = clockLog.filter(function(e) { return e.user === u; });
@@ -417,7 +430,6 @@ function logout() {
 // ─── CLOCK ────────────────────────────────────────────────────────────────────
 function toggleClock() {
   if (clockedIn) {
-    // Show note modal before clocking out
     document.getElementById('clockout-note-input').value = '';
     document.getElementById('clockout-modal').style.display = 'flex';
   } else {
@@ -586,7 +598,7 @@ function updateForm(key, val) {
     if (preview) {
       if (formData.laynePercent && formData.revenue) {
         preview.style.display = 'block';
-        preview.textContent = 'Layne pay: ' + fmt(parseFloat(formData.revenue) * (parseFloat(formData.laynePercent) / 100));
+        preview.textContent = 'Crew pay: ' + fmt(parseFloat(formData.revenue) * (parseFloat(formData.laynePercent) / 100));
       } else {
         preview.style.display = 'none';
       }
@@ -611,9 +623,12 @@ function getStats() {
   var today = jobs.filter(function(j){return new Date(j.date).toDateString()===todayStr;});
   var weekAgo = new Date(Date.now()-7*86400000);
   var weekJobs = jobs.filter(function(j){return new Date(j.date)>=weekAgo;});
-  var layneWeek = weekJobs.reduce(function(s,j){return s+(j.laynePayDay||0);},0);
-  var layneTotal = jobs.reduce(function(s,j){return s+(j.laynePayDay||0);},0);
-  return { totalRev:totalRev, totalDump:totalDump, totalPaid:totalPaid, profit:profit, margin:margin, today:today, weekJobs:weekJobs, layneWeek:layneWeek, layneTotal:layneTotal };
+  var crewWeek = weekJobs.reduce(function(s,j){return s+(j.laynePayDay||0);},0);
+  var crewTotal = jobs.reduce(function(s,j){return s+(j.laynePayDay||0);},0);
+  // Per-user pay
+  var myWeekPay = weekJobs.filter(function(j){return j.loggedBy===currentUser;}).reduce(function(s,j){return s+(j.laynePayDay||0);},0);
+  var myTotalPay = jobs.filter(function(j){return j.loggedBy===currentUser;}).reduce(function(s,j){return s+(j.laynePayDay||0);},0);
+  return { totalRev:totalRev, totalDump:totalDump, totalPaid:totalPaid, profit:profit, margin:margin, today:today, weekJobs:weekJobs, crewWeek:crewWeek, crewTotal:crewTotal, myWeekPay:myWeekPay, myTotalPay:myTotalPay };
 }
 
 // ─── RENDER ───────────────────────────────────────────────────────────────────
@@ -623,7 +638,7 @@ function render() {
   var color = ac();
 
   document.getElementById('header-brand').style.color = color;
-  document.getElementById('header-name').textContent = isOwner() ? 'Tyler' : 'Layne';
+  document.getElementById('header-name').textContent = getUserDisplayName(currentUser);
   var cb = document.getElementById('clock-btn');
   cb.textContent = clockedIn ? ('⏹ OUT ' + fmtTime(clockedIn)) : '▶ CLOCK IN';
   cb.className = 'clock-btn ' + (clockedIn ? 'clock-out' : 'clock-in');
@@ -667,7 +682,7 @@ function renderDashboard(s, color) {
       '<div class="stat-card"><div class="stat-label">Net Profit</div><div class="stat-value" style="color:#22c55e">' + fmt(s.profit) + '</div><div class="stat-sub">' + s.margin + '% margin</div></div>' +
       '<div class="stat-card"><div class="stat-label">Total Revenue</div><div class="stat-value" style="color:' + color + '">' + fmt(s.totalRev) + '</div><div class="stat-sub">' + jobs.length + ' jobs</div></div>' +
       '<div class="stat-card"><div class="stat-label">Today Revenue</div><div class="stat-value" style="color:' + color + '">' + fmt(s.today.reduce(function(a,j){return a+j.revenue;},0)) + '</div><div class="stat-sub">' + s.today.length + ' jobs today</div></div>' +
-      '<div class="stat-card"><div class="stat-label">Layne Paid</div><div class="stat-value" style="color:#22d3ee">' + fmt(s.totalPaid) + '</div><div class="stat-sub">total</div></div>' +
+      '<div class="stat-card"><div class="stat-label">Crew Paid</div><div class="stat-value" style="color:#22d3ee">' + fmt(s.totalPaid) + '</div><div class="stat-sub">total</div></div>' +
       '</div>' +
       '<div class="section-label">Recent Jobs</div>' +
       jobs.slice(0,3).map(function(j){return jobCard(j,color);}).join('');
@@ -675,8 +690,8 @@ function renderDashboard(s, color) {
     el.innerHTML = syncBanner() +
       '<div class="section-label">' + dateStr + '</div>' +
       '<div class="stat-grid">' +
-      '<div class="stat-card"><div class="stat-label">This Week</div><div class="stat-value" style="color:' + color + '">' + fmt(s.layneWeek) + '</div><div class="stat-sub">your pay</div></div>' +
-      '<div class="stat-card"><div class="stat-label">All Time</div><div class="stat-value" style="color:' + color + '">' + fmt(s.layneTotal) + '</div><div class="stat-sub">total earned</div></div>' +
+      '<div class="stat-card"><div class="stat-label">This Week</div><div class="stat-value" style="color:' + color + '">' + fmt(s.myWeekPay) + '</div><div class="stat-sub">your pay</div></div>' +
+      '<div class="stat-card"><div class="stat-label">All Time</div><div class="stat-value" style="color:' + color + '">' + fmt(s.myTotalPay) + '</div><div class="stat-sub">total earned</div></div>' +
       '<div class="stat-card"><div class="stat-label">Jobs Today</div><div class="stat-value" style="color:' + color + '">' + s.today.length + '</div></div>' +
       '<div class="stat-card"><div class="stat-label">Status</div><div class="stat-value" style="color:' + (clockedIn?'#22c55e':'#374151') + '">' + (clockedIn?'ON':'OFF') + '</div><div class="stat-sub">' + (clockedIn?('since ' + fmtTime(clockedIn)):'') + '</div></div>' +
       '</div>' +
@@ -700,9 +715,9 @@ function editFormHtml(id, data, color) {
     '<div class="form-group"><label class="form-label">Actual $</label><input class="form-input" type="number" value="' + (data.revenue||'') + '" oninput="editData.revenue=this.value"></div></div>' +
     '<div class="form-row"><div class="form-group"><label class="form-label">Dump Fee $</label><input class="form-input" type="number" value="' + (data.dumpFee||'') + '" oninput="editData.dumpFee=this.value"></div>' +
     '<div class="form-group"><label class="form-label">Gas Used</label><input class="form-input" type="text" value="' + (data.gas||'') + '" oninput="editData.gas=this.value" placeholder="e.g. $30 or 8 gal"></div></div>' +
-    '<div class="form-row"><div class="form-group"><label class="form-label">Layne Pay $</label><input class="form-input" type="number" value="' + (data.layneFlat||'') + '" oninput="editData.layneFlat=this.value;editData.laynePercent=\'\'"></div>' +
-    '<div class="form-group"><label class="form-label">OR Layne %</label><input class="form-input" type="number" value="' + (data.laynePercent||'') + '" oninput="editData.laynePercent=this.value;editData.layneFlat=\'\'"></div></div>' +
-    (laynePreview ? '<div class="pay-preview">Layne pay: ' + laynePreview + '</div>' : '') +
+    '<div class="form-row"><div class="form-group"><label class="form-label">Crew Pay $</label><input class="form-input" type="number" value="' + (data.layneFlat||'') + '" oninput="editData.layneFlat=this.value;editData.laynePercent=\'\'"></div>' +
+    '<div class="form-group"><label class="form-label">OR Crew %</label><input class="form-input" type="number" value="' + (data.laynePercent||'') + '" oninput="editData.laynePercent=this.value;editData.layneFlat=\'\'"></div></div>' +
+    (laynePreview ? '<div class="pay-preview">Crew pay: ' + laynePreview + '</div>' : '') +
     '<div class="form-group"><label class="form-label">Mileage</label><input class="form-input" type="number" value="' + (data.mileage||'') + '" oninput="editData.mileage=this.value"></div>' +
     '<div class="form-label" style="margin-bottom:8px">Status</div>' +
     '<div class="status-row">' +
@@ -729,7 +744,7 @@ function jobCard(job, color) {
     '</div></div>' +
     '<div class="job-amount" style="color:'+(isOwner()?'#22c55e':'#22d3ee')+'">'+(isOwner()?fmt(job.revenue):fmt(job.laynePayDay))+'</div>' +
     '</div>' +
-    '<div class="job-meta">'+(job.customer||'—')+' · '+fmtDate(job.date)+' · '+(job.mileage||0)+'mi · '+job.loggedBy+'</div>' +
+    '<div class="job-meta">'+(job.customer||'—')+' · '+fmtDate(job.date)+' · '+(job.mileage||0)+'mi · '+(job.loggedBy||'')+'</div>' +
     '<div class="job-expand ' + (exp?'open':'') + '">' +
     (job.address ? '<div class="job-addr">📍 ' + job.address + '</div>' : '') +
     (job.phone ? '<div class="job-addr">📞 ' + job.phone + '</div>' : '') +
@@ -769,9 +784,9 @@ function renderJobs(s, color) {
       '<div class="form-row"><div class="form-group"><label class="form-label">Dump Fee $</label><input class="form-input" type="number" value="'+formData.dumpFee+'" oninput="updateForm(\'dumpFee\',this.value)" placeholder="35.00"></div>' +
       '<div class="form-group"><label class="form-label">Gas Used</label><input class="form-input" type="text" value="'+formData.gas+'" oninput="updateForm(\'gas\',this.value)" placeholder="e.g. $30 or 8 gal"></div></div>' +
       '<div class="form-row"><div class="form-group"><label class="form-label">Mileage</label><input class="form-input" type="number" value="'+formData.mileage+'" oninput="updateForm(\'mileage\',this.value)" placeholder="0"></div>' +
-      '<div class="form-group"><label class="form-label">Layne Pay $</label><input class="form-input" type="number" value="'+formData.layneFlat+'" oninput="updateForm(\'layneFlat\',this.value);updateForm(\'laynePercent\',\'\')" placeholder="0.00"></div></div>' +
-      '<div class="form-group"><label class="form-label">OR Layne %</label><input class="form-input" type="number" value="'+formData.laynePercent+'" oninput="updateForm(\'laynePercent\',this.value);updateForm(\'layneFlat\',\'\')" placeholder="e.g. 30"></div>' +
-      '<div id="layne-pay-preview" class="pay-preview" style="display:'+laynePreviewDisplay+'">Layne pay: '+laynePreviewAmt+'</div>' +
+      '<div class="form-group"><label class="form-label">Crew Pay $</label><input class="form-input" type="number" value="'+formData.layneFlat+'" oninput="updateForm(\'layneFlat\',this.value);updateForm(\'laynePercent\',\'\')" placeholder="0.00"></div></div>' +
+      '<div class="form-group"><label class="form-label">OR Crew %</label><input class="form-input" type="number" value="'+formData.laynePercent+'" oninput="updateForm(\'laynePercent\',this.value);updateForm(\'layneFlat\',\'\')" placeholder="e.g. 30"></div>' +
+      '<div id="layne-pay-preview" class="pay-preview" style="display:'+laynePreviewDisplay+'">Crew pay: '+laynePreviewAmt+'</div>' +
       '<div class="form-label" style="margin-bottom:8px">Status</div>' +
       '<div class="status-row">' +
       STATUSES.map(function(st){return '<button class="status-opt" style="'+(formData.status===st?'border-color:'+statusColor(st)+';color:'+statusColor(st)+';background:'+statusColor(st)+'18':'')+'" onclick="updateForm(\'status\',\''+st+'\')">'+st+'</button>';}).join('') +
@@ -819,16 +834,21 @@ function renderStats(s) {
 
 function renderPay(s) {
   var el = document.getElementById('page-pay');
+  var myJobs = jobs.filter(function(j){ return j.loggedBy === currentUser; });
+  var myTotal = myJobs.reduce(function(a,j){return a+(j.laynePayDay||0);},0);
+  var weekAgo = new Date(Date.now()-7*86400000);
+  var myWeek = myJobs.filter(function(j){return new Date(j.date)>=weekAgo;}).reduce(function(a,j){return a+(j.laynePayDay||0);},0);
+
   el.innerHTML = '<div class="section-label">Your Pay</div>' +
     '<div class="stat-grid">' +
-    '<div class="stat-card"><div class="stat-label">This Week</div><div class="stat-value" style="color:#22d3ee">'+fmt(s.layneWeek)+'</div></div>' +
-    '<div class="stat-card"><div class="stat-label">All Time</div><div class="stat-value" style="color:#22d3ee">'+fmt(s.layneTotal)+'</div></div>' +
+    '<div class="stat-card"><div class="stat-label">This Week</div><div class="stat-value" style="color:#22d3ee">'+fmt(myWeek)+'</div></div>' +
+    '<div class="stat-card"><div class="stat-label">All Time</div><div class="stat-value" style="color:#22d3ee">'+fmt(myTotal)+'</div></div>' +
     '</div>' +
     '<div class="section-label">Pay History</div>' +
-    jobs.map(function(j){
+    myJobs.map(function(j){
       return '<div class="job-card" style="cursor:default"><div class="job-top"><div><div class="job-title">'+j.title+'</div><div class="job-meta">'+fmtDate(j.date)+' · '+(j.customer||'—')+'</div></div><div class="job-amount" style="color:#22d3ee">'+fmt(j.laynePayDay)+'</div></div></div>';
     }).join('') +
-    (jobs.length===0 ? '<div class="empty-state">No pay records yet.</div>' : '');
+    (myJobs.length===0 ? '<div class="empty-state">No pay records yet.</div>' : '');
 }
 
 function renderChecklist() {
@@ -863,25 +883,26 @@ function renderHours(color) {
 
   var hs = getHoursStats();
 
-  // Hours summary cards - Tyler sees both, Layne sees only his
   var summaryHtml = '';
   if (isOwner()) {
     summaryHtml = '<div class="section-label">Hours Summary</div>' +
       '<div class="hours-summary-grid">' +
       '<div class="stat-card"><div class="stat-label" style="color:#f97316">Tyler · This Week</div><div class="stat-value" style="color:#f97316">'+hs.tyler.weekHrs+'h</div><div class="stat-sub">'+hs.tyler.sessions+' sessions total</div></div>' +
       '<div class="stat-card"><div class="stat-label" style="color:#22d3ee">Layne · This Week</div><div class="stat-value" style="color:#22d3ee">'+hs.layne.weekHrs+'h</div><div class="stat-sub">'+hs.layne.sessions+' sessions total</div></div>' +
+      '<div class="stat-card"><div class="stat-label" style="color:#a78bfa">Jack · This Week</div><div class="stat-value" style="color:#a78bfa">'+hs.jack.weekHrs+'h</div><div class="stat-sub">'+hs.jack.sessions+' sessions total</div></div>' +
       '<div class="stat-card"><div class="stat-label" style="color:#f97316">Tyler · All Time</div><div class="stat-value" style="color:#f97316">'+hs.tyler.totalHrs+'h</div></div>' +
       '<div class="stat-card"><div class="stat-label" style="color:#22d3ee">Layne · All Time</div><div class="stat-value" style="color:#22d3ee">'+hs.layne.totalHrs+'h</div></div>' +
+      '<div class="stat-card"><div class="stat-label" style="color:#a78bfa">Jack · All Time</div><div class="stat-value" style="color:#a78bfa">'+hs.jack.totalHrs+'h</div></div>' +
       '</div>';
   } else {
+    var myHs = hs[currentUser] || { weekHrs:'0.0', totalHrs:'0.0', sessions:0 };
     summaryHtml = '<div class="section-label">Your Hours</div>' +
       '<div class="hours-summary-grid">' +
-      '<div class="stat-card"><div class="stat-label">This Week</div><div class="stat-value" style="color:'+color+'">'+hs.layne.weekHrs+'h</div></div>' +
-      '<div class="stat-card"><div class="stat-label">All Time</div><div class="stat-value" style="color:'+color+'">'+hs.layne.totalHrs+'h</div><div class="stat-sub">'+hs.layne.sessions+' sessions</div></div>' +
+      '<div class="stat-card"><div class="stat-label">This Week</div><div class="stat-value" style="color:'+color+'">'+myHs.weekHrs+'h</div></div>' +
+      '<div class="stat-card"><div class="stat-label">All Time</div><div class="stat-value" style="color:'+color+'">'+myHs.totalHrs+'h</div><div class="stat-sub">'+myHs.sessions+' sessions</div></div>' +
       '</div>';
   }
 
-  // Current session if clocked in
   var currentSession = '';
   if (clockedIn) {
     var now = new Date();
@@ -889,29 +910,26 @@ function renderHours(color) {
     var hrs = Math.floor(ms/3600000);
     var mins = Math.floor((ms%3600000)/60000);
     currentSession = '<div class="clock-log-entry" style="border-color:rgba(34,197,94,0.4)">' +
-      '<div class="clock-log-user" style="color:#22c55e">● ' + currentUser.toUpperCase() + ' — CLOCKED IN</div>' +
+      '<div class="clock-log-user" style="color:#22c55e">● ' + getUserDisplayName(currentUser).toUpperCase() + ' — CLOCKED IN</div>' +
       '<div class="clock-log-row"><span>In:</span><span class="clock-log-time" style="color:#22c55e">' + fmtTime(clockedIn) + ' · ' + fmtDate(clockedIn) + '</span></div>' +
       '<div class="clock-log-row"><span>Duration so far:</span><span class="clock-log-duration" style="color:#22c55e">' + hrs + 'h ' + mins + 'm</span></div>' +
       '</div>';
   }
 
-  // Filter log
   var log = isOwner() ? clockLog : clockLog.filter(function(e){return e.user===currentUser;});
 
   var logHtml = '';
   if (log.length === 0) {
     logHtml = '<div class="empty-state">No clock-in history yet.</div>';
   } else {
-    logHtml = log.map(function(entry, i) {
-      // Find real index in clockLog for editing
+    logHtml = log.map(function(entry) {
       var realIdx = clockLog.indexOf(entry);
-      var userColor = entry.user === 'tyler' ? '#f97316' : '#22d3ee';
+      var userColor = getUserColor(entry.user);
       var isEditingThis = editingClockIdx === realIdx;
 
       if (isEditingThis && isOwner()) {
-        // Edit form for this entry
         return '<div class="clock-log-entry" style="border-color:rgba(249,115,22,0.4)">' +
-          '<div class="clock-log-user" style="color:#f97316">✏ EDIT ENTRY — ' + entry.user.toUpperCase() + '</div>' +
+          '<div class="clock-log-user" style="color:#f97316">✏ EDIT ENTRY — ' + (entry.user||'').toUpperCase() + '</div>' +
           '<div class="form-group" style="margin-bottom:10px"><label class="form-label">Clock In Time</label>' +
           '<input class="form-input" type="datetime-local" value="' + isoToLocalInput(entry.clockIn) + '" oninput="editClockData.clockIn=this.value" style="font-size:13px"></div>' +
           '<div class="form-group" style="margin-bottom:10px"><label class="form-label">Clock Out Time</label>' +
@@ -926,7 +944,7 @@ function renderHours(color) {
       }
 
       return '<div class="clock-log-entry">' +
-        '<div class="clock-log-user" style="color:'+userColor+'">' + entry.user.toUpperCase() + '</div>' +
+        '<div class="clock-log-user" style="color:'+userColor+'">' + getUserDisplayName(entry.user).toUpperCase() + '</div>' +
         '<div class="clock-log-row"><span>In:</span><span class="clock-log-time">' + fmtTime(entry.clockIn) + ' · ' + fmtDate(entry.clockIn) + '</span></div>' +
         '<div class="clock-log-row"><span>Out:</span><span class="clock-log-time">' + fmtTime(entry.clockOut) + ' · ' + fmtDate(entry.clockOut) + '</span></div>' +
         '<div class="clock-log-row" style="margin-top:6px"><span>Total:</span><span class="clock-log-duration" style="color:'+userColor+'">' + fmtDuration(entry.clockIn, entry.clockOut) + '</span></div>' +
@@ -954,12 +972,16 @@ function renderSettings() {
     '</div>' +
     '<div class="config-section">' +
     '<div class="config-title">Local Data</div>' +
-    '<div class="config-text">Jobs are saved locally on this device. Connect Google Sheets to share with Layne.</div>' +
+    '<div class="config-text">Jobs are saved locally on this device. Connect Google Sheets to share with crew.</div>' +
     '<div class="stat-grid" style="margin-top:8px">' +
     '<div class="stat-card"><div class="stat-label">Jobs Stored</div><div class="stat-value" style="color:#f97316">'+jobs.length+'</div></div>' +
     '<div class="stat-card"><div class="stat-label">Sync Status</div><div class="stat-value" style="font-size:14px;color:'+(sheetUrl?'#22c55e':'#6b7280')+'">'+(sheetUrl?'LINKED':'NOT SET')+'</div></div>' +
     '</div>' +
     '<button onclick="if(confirm(\'Clear all job data?\')){jobs=[];saveJobs();render()}" style="width:100%;background:transparent;border:1px solid #ef444430;color:#ef4444;border-radius:10px;padding:12px;font-family:\'IBM Plex Mono\',monospace;font-size:10px;cursor:pointer;letter-spacing:0.1em;margin-top:8px">CLEAR ALL DATA</button>' +
+    '</div>' +
+    '<div class="config-section">' +
+    '<div class="config-title">Crew Members</div>' +
+    '<div class="config-text">Active crew: Tyler (Owner) · Layne (Crew) · Jack (Crew — Gainesville)</div>' +
     '</div>';
 }
 </script>
