@@ -165,7 +165,7 @@
     <div class="sub">Junk Bros FL LLC</div>
     <div class="brand">CREW OS</div>
     <div class="login-divider"></div>
-    <div class="version">v2.4 — Synced</div>
+    <div class="version">v3.0 — Hardened Sync</div>
   </div>
   <div style="width:100%;max-width:300px">
     <div style="font-size:9px;color:#4b5563;letter-spacing:0.3em;text-transform:uppercase;text-align:center;margin-bottom:16px">Enter PIN</div>
@@ -183,7 +183,7 @@
     <div class="sub">Junk Bros FL LLC</div>
     <div class="brand">CREW OS</div>
     <div class="login-divider"></div>
-    <div class="version">v2.4 — Synced</div>
+    <div class="version">v3.0 — Hardened Sync</div>
   </div>
   <button class="login-btn login-btn-owner" onclick="login('tyler')">
     🔑 Tyler
@@ -287,6 +287,9 @@ var currentPage = 'dashboard';
 var syncMsg = '';
 var checklistState = { trailer:false, fuel:false, straps:false, bags:false, gloves:false, spray:false };
 var SHEET_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbyGiY0XADLzgcm8X8VO_-rUUeW9W1vA_kDKIebT-StPl82zvsC7fVCofxQVnHvqXL11Fg/exec';
+var SECRET_KEY = 'PASTE-YOUR-SECRET-HERE';  // ← must match SECRET_KEY in the Apps Script exactly
+var lastSynced = localStorage.getItem('jb_last_synced') || null;
+var pendingSync = localStorage.getItem('jb_pending_sync') === 'true';
 var sheetUrl = localStorage.getItem('jb_sheet_url') || SHEET_URL_DEFAULT;
 var jobs = JSON.parse(localStorage.getItem('jb_jobs') || '[]');
 var clockLog = JSON.parse(localStorage.getItem('jb_clock_log') || '[]');
@@ -351,6 +354,7 @@ function saveJobs() {
 
 function saveClockLog() {
   localStorage.setItem('jb_clock_log', JSON.stringify(clockLog));
+  syncClockToSheet();
 }
 
 // ─── HOURS STATS ─────────────────────────────────────────────────────────────
@@ -378,29 +382,64 @@ async function syncToSheet() {
   try {
     syncMsg = 'syncing';
     render();
-    var encoded = encodeURIComponent(JSON.stringify(jobs));
-    var url = sheetUrl + '?action=saveJobs&jobs=' + encoded;
-    await fetch(url);
+    await fetch(sheetUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ key: SECRET_KEY, action: 'saveJobs', jobs: jobs })
+    });
+    lastSynced = new Date().toISOString();
+    localStorage.setItem('jb_last_synced', lastSynced);
+    localStorage.setItem('jb_pending_sync', 'false');
+    pendingSync = false;
     syncMsg = 'ok';
     render();
     setTimeout(function() { syncMsg = ''; render(); }, 3000);
   } catch(e) {
+    localStorage.setItem('jb_pending_sync', 'true');
+    pendingSync = true;
     syncMsg = 'error';
     render();
   }
 }
 
-async function fetchFromSheet() {
+async function syncClockToSheet() {
   if (!sheetUrl) return;
   try {
-    var url = sheetUrl + '?action=getJobs';
-    var res = await fetch(url);
+    await fetch(sheetUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ key: SECRET_KEY, action: 'saveClockLog', clockLog: clockLog })
+    });
+  } catch(e) {
+    localStorage.setItem('jb_pending_sync', 'true');
+    pendingSync = true;
+  }
+}
+
+async function fetchFromSheet() {
+  if (!sheetUrl) return;
+  // RETRY QUEUE: if a save failed earlier, push local data up FIRST so it doesn't get overwritten
+  if (pendingSync) {
+    await syncToSheet();
+    await syncClockToSheet();
+    return;
+  }
+  try {
+    var res = await fetch(sheetUrl + '?action=getJobs');
     var data = await res.json();
     if (data && data.jobs && data.jobs.length > 0) {
       jobs = data.jobs;
       localStorage.setItem('jb_jobs', JSON.stringify(jobs));
-      render();
     }
+    var res2 = await fetch(sheetUrl + '?action=getClockLog');
+    var data2 = await res2.json();
+    if (data2 && data2.clockLog && data2.clockLog.length > 0) {
+      clockLog = data2.clockLog;
+      localStorage.setItem('jb_clock_log', JSON.stringify(clockLog));
+    }
+    render();
   } catch(e) {}
 }
 
@@ -666,10 +705,14 @@ function render() {
 }
 
 function syncBanner() {
-  if (!syncMsg) return '';
-  var map = { ok: ['sync-ok','✓ SYNCED'], error: ['sync-err','✕ SYNC FAILED'], syncing: ['sync-pending','⟳ SYNCING...'] };
+  var extra = lastSynced ? '<div style="font-size:9px;color:#4b5563;text-align:center;margin-bottom:8px;letter-spacing:0.1em">LAST SYNCED: ' + fmtTime(lastSynced) + ' · ' + fmtDate(lastSynced) + '</div>' : '';
+  if (pendingSync && !syncMsg) {
+    return extra + '<div class="sync-msg sync-err">⚠ UNSYNCED CHANGES — WILL RETRY ON NEXT OPEN</div>';
+  }
+  if (!syncMsg) return extra;
+  var map = { ok: ['sync-ok','✓ SYNCED'], error: ['sync-err','✕ SYNC FAILED — SAVED LOCALLY, WILL RETRY'], syncing: ['sync-pending','⟳ SYNCING...'] };
   var arr = map[syncMsg] || ['',''];
-  return '<div class="sync-msg ' + arr[0] + '">' + arr[1] + '</div>';
+  return extra + '<div class="sync-msg ' + arr[0] + '">' + arr[1] + '</div>';
 }
 
 function renderDashboard(s, color) {
@@ -969,6 +1012,13 @@ function renderSettings() {
     '<div class="form-group"><label class="form-label">Google Apps Script URL</label>' +
     '<input class="form-input" value="'+sheetUrl+'" oninput="saveSheetUrl(this.value)" placeholder="https://script.google.com/macros/s/..."></div>' +
     '<button onclick="fetchFromSheet()" style="width:100%;background:transparent;border:1px solid #f9731640;color:#f97316;border-radius:10px;padding:12px;font-family:\'IBM Plex Mono\',monospace;font-size:11px;cursor:pointer;letter-spacing:0.1em;margin-bottom:8px">TEST CONNECTION</button>' +
+    '</div>' +
+    '<div class="config-section">' +
+    '<div class="config-title">Sync Health</div>' +
+    '<div class="stat-grid" style="margin-top:8px">' +
+    '<div class="stat-card"><div class="stat-label">Last Synced</div><div class="stat-value" style="font-size:14px;color:'+(lastSynced?'#22c55e':'#6b7280')+'">'+(lastSynced?(fmtTime(lastSynced)+' '+fmtDate(lastSynced)):'NEVER')+'</div></div>' +
+    '<div class="stat-card"><div class="stat-label">Pending Changes</div><div class="stat-value" style="font-size:14px;color:'+(pendingSync?'#ef4444':'#22c55e')+'">'+(pendingSync?'YES — WILL RETRY':'NONE')+'</div></div>' +
+    '</div>' +
     '</div>' +
     '<div class="config-section">' +
     '<div class="config-title">Local Data</div>' +
