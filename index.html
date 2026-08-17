@@ -190,8 +190,8 @@
     <span class="btn-role">Owner · Full Access</span>
   </button>
   <button class="login-btn login-btn-crew" onclick="login('layne')">
-    🔧 Layne
-    <span class="btn-role">Crew · Field Access</span>
+    🔧 Makana
+    <span class="btn-role">Crew Runner · Field Access</span>
   </button>
   <button class="login-btn login-btn-crew" onclick="login('jack')">
     🔧 Jack
@@ -244,7 +244,7 @@
 })();
 
 // ─── PIN ─────────────────────────────────────────────────────────────────────
-var PINS = { '6400': 'tyler', '1203': 'layne', '1996': 'jack' };
+var PINS = { '6400': 'tyler', '4200': 'layne', '1996': 'jack' };
 var pinEntry = '';
 
 function pinPress(key) {
@@ -334,7 +334,7 @@ var ac = function() { return isOwner() ? '#f97316' : '#22d3ee'; };
 
 function getUserDisplayName(user) {
   if (user === 'tyler') return 'Tyler';
-  if (user === 'layne') return 'Layne';
+  if (user === 'layne') return 'Makana';
   if (user === 'jack') return 'Jack';
   return user;
 }
@@ -946,10 +946,10 @@ function renderHours(color) {
     summaryHtml = '<div class="section-label">Hours Summary</div>' +
       '<div class="hours-summary-grid">' +
       '<div class="stat-card"><div class="stat-label" style="color:#f97316">Tyler · This Week</div><div class="stat-value" style="color:#f97316">'+hs.tyler.weekHrs+'h</div><div class="stat-sub">'+hs.tyler.sessions+' sessions total</div></div>' +
-      '<div class="stat-card"><div class="stat-label" style="color:#22d3ee">Layne · This Week</div><div class="stat-value" style="color:#22d3ee">'+hs.layne.weekHrs+'h</div><div class="stat-sub">'+hs.layne.sessions+' sessions total</div></div>' +
+      '<div class="stat-card"><div class="stat-label" style="color:#22d3ee">Makana · This Week</div><div class="stat-value" style="color:#22d3ee">'+hs.layne.weekHrs+'h</div><div class="stat-sub">'+hs.layne.sessions+' sessions total</div></div>' +
       '<div class="stat-card"><div class="stat-label" style="color:#a78bfa">Jack · This Week</div><div class="stat-value" style="color:#a78bfa">'+hs.jack.weekHrs+'h</div><div class="stat-sub">'+hs.jack.sessions+' sessions total</div></div>' +
       '<div class="stat-card"><div class="stat-label" style="color:#f97316">Tyler · All Time</div><div class="stat-value" style="color:#f97316">'+hs.tyler.totalHrs+'h</div></div>' +
-      '<div class="stat-card"><div class="stat-label" style="color:#22d3ee">Layne · All Time</div><div class="stat-value" style="color:#22d3ee">'+hs.layne.totalHrs+'h</div></div>' +
+      '<div class="stat-card"><div class="stat-label" style="color:#22d3ee">Makana · All Time</div><div class="stat-value" style="color:#22d3ee">'+hs.layne.totalHrs+'h</div></div>' +
       '<div class="stat-card"><div class="stat-label" style="color:#a78bfa">Jack · All Time</div><div class="stat-value" style="color:#a78bfa">'+hs.jack.totalHrs+'h</div></div>' +
       '</div>';
   } else {
@@ -1046,7 +1046,7 @@ function renderSettings() {
     '</div>' +
     '<div class="config-section">' +
     '<div class="config-title">Crew Members</div>' +
-    '<div class="config-text">Active crew: Tyler (Owner) · Layne (Crew) · Jack (Crew — Gainesville)</div>' +
+    '<div class="config-text">Active crew: Tyler (Owner) · Makana (Crew Runner) · Jack (Crew — Gainesville)</div>' +
     '</div>';
 }
 </script>
