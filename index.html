@@ -287,12 +287,19 @@ var currentPage = 'dashboard';
 var syncMsg = '';
 var checklistState = { trailer:false, fuel:false, straps:false, bags:false, gloves:false, spray:false };
 var SHEET_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbyGiY0XADLzgcm8X8VO_-rUUeW9W1vA_kDKIebT-StPl82zvsC7fVCofxQVnHvqXL11Fg/exec';
-var SECRET_KEY = 'DragonFlyer352$';  // ← must match SECRET_KEY in the Apps Script exactly
+var SECRET_KEY = localStorage.getItem('jb_key') || '';  // entered once per device in Settings — never commit it
 var lastSynced = localStorage.getItem('jb_last_synced') || null;
 var pendingSync = localStorage.getItem('jb_pending_sync') === 'true';
 var sheetUrl = localStorage.getItem('jb_sheet_url') || SHEET_URL_DEFAULT;
 var jobs = JSON.parse(localStorage.getItem('jb_jobs') || '[]');
 var clockLog = JSON.parse(localStorage.getItem('jb_clock_log') || '[]');
+var DATA_VERSION = '3.1';
+if (localStorage.getItem('jb_data_version') !== DATA_VERSION) {
+  jobs = []; pendingSync = false;
+  localStorage.removeItem('jb_jobs');
+  localStorage.setItem('jb_pending_sync', 'false');
+  localStorage.setItem('jb_data_version', DATA_VERSION);
+}
 var JOB_TYPES = ['Junk Removal','Hauling','Painting','Handyman','Moving','Yard Debris','Hot Tub/Appliance','Other'];
 var STATUSES = ['completed','in-progress','pending'];
 var formData = resetForm();
@@ -315,7 +322,8 @@ function resetForm() {
 
 // ─── UTILS ───────────────────────────────────────────────────────────────────
 var fmt = function(n) { return '$' + Number(n||0).toFixed(2); };
-var fmtDate = function(iso) { return iso ? new Date(iso).toLocaleDateString([],{month:'short',day:'numeric'}) : '--'; };
+var validDate = function(v) { if (!v || v === true || typeof v === 'number') return null; var d = new Date(v); return isNaN(d) ? null : d; };
+var fmtDate = function(iso) { var d = validDate(iso); return d ? d.toLocaleDateString([],{month:'short',day:'numeric'}) : '--'; };
 var fmtTime = function(iso) { return iso ? new Date(iso).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) : '--'; };
 var fmtDuration = function(startIso, endIso) {
   var ms = new Date(endIso) - new Date(startIso);
@@ -388,8 +396,24 @@ function getHoursStats() {
 }
 
 // ─── GOOGLE SHEETS SYNC ──────────────────────────────────────────────────────
+function normalizeJob(j) {
+  var num = function(v) { return parseFloat(v) || 0; };
+  return Object.assign({}, j, {
+    revenue: num(j.revenue), quote: num(j.quote), dumpFee: num(j.dumpFee),
+    laynePayDay: num(j.laynePayDay), mileage: num(j.mileage),
+    repeat: j.repeat === true || String(j.repeat).toUpperCase() === 'TRUE',
+    status: STATUSES.indexOf(j.status) > -1 ? j.status : '',
+    gas: j.gas == null ? '' : String(j.gas),
+    date: validDate(j.date) ? validDate(j.date).toISOString() : ''
+  });
+}
+
+function saveKey(val) {
+  SECRET_KEY = (val || '').trim();
+  localStorage.setItem('jb_key', SECRET_KEY);
+}
 async function syncToSheet() {
-  if (!sheetUrl) return;
+  if (!sheetUrl || !SECRET_KEY) return;
   try {
     syncMsg = 'syncing';
     render();
@@ -415,7 +439,7 @@ async function syncToSheet() {
 }
 
 async function syncClockToSheet() {
-  if (!sheetUrl) return;
+  if (!sheetUrl || !SECRET_KEY) return;
   try {
     await fetch(sheetUrl, {
       method: 'POST',
@@ -430,7 +454,7 @@ async function syncClockToSheet() {
 }
 
 async function fetchFromSheet() {
-  if (!sheetUrl) return;
+  if (!sheetUrl || !SECRET_KEY) return;
   // RETRY QUEUE: if a save failed earlier, push local data up FIRST so it doesn't get overwritten
   if (pendingSync) {
     await syncToSheet();
@@ -438,13 +462,14 @@ async function fetchFromSheet() {
     return;
   }
   try {
-    var res = await fetch(sheetUrl + '?action=getJobs');
+    var res = await fetch(sheetUrl + '?action=getJobs&key=' + encodeURIComponent(SECRET_KEY));
     var data = await res.json();
+    if (data && data.error) { syncMsg = 'error'; render(); return; }
     if (data && data.jobs && data.jobs.length > 0) {
-      jobs = data.jobs;
+      jobs = data.jobs.map(normalizeJob);
       localStorage.setItem('jb_jobs', JSON.stringify(jobs));
     }
-    var res2 = await fetch(sheetUrl + '?action=getClockLog');
+    var res2 = await fetch(sheetUrl + '?action=getClockLog&key=' + encodeURIComponent(SECRET_KEY));
     var data2 = await res2.json();
     if (data2 && data2.clockLog && data2.clockLog.length > 0) {
       clockLog = data2.clockLog;
@@ -796,12 +821,12 @@ function jobCard(job, color) {
     '<div class="job-title">' + job.title + '</div>' +
     '<div class="tags">' +
     '<span class="tag" style="color:'+color+';border-color:'+color+'40;background:'+color+'10">'+job.type+'</span>' +
-    '<span class="tag" style="color:'+statusColor(job.status)+';border-color:'+statusColor(job.status)+'40;background:'+statusColor(job.status)+'10">'+job.status+'</span>' +
-    (job.repeat ? '<span class="tag" style="color:#a78bfa;border-color:#a78bfa40;background:#a78bfa10">REPEAT</span>' : '') +
+    (job.status ? '<span class="tag" style="color:'+statusColor(job.status)+';border-color:'+statusColor(job.status)+'40;background:'+statusColor(job.status)+'10">'+job.status+'</span>' : '') +
+    (job.repeat === true ? '<span class="tag" style="color:#a78bfa;border-color:#a78bfa40;background:#a78bfa10">REPEAT</span>' : '') +
     '</div></div>' +
     '<div class="job-amount" style="color:'+(isOwner()?'#22c55e':'#22d3ee')+'">'+(isOwner()?fmt(job.revenue):fmt(job.laynePayDay))+'</div>' +
     '</div>' +
-    '<div class="job-meta">'+(job.customer||'—')+' · '+fmtDate(job.date)+' · '+(job.mileage||0)+'mi · '+(job.loggedBy||'')+'</div>' +
+    '<div class="job-meta">'+[job.customer||'—', fmtDate(job.date), (parseFloat(job.mileage)||0)+'mi', job.loggedBy?getUserDisplayName(job.loggedBy):''].filter(Boolean).join(' · ')+'</div>' +
     '<div class="job-expand ' + (exp?'open':'') + '">' +
     (job.address ? '<div class="job-addr">📍 ' + job.address + '</div>' : '') +
     (job.phone ? '<div class="job-addr">📞 ' + job.phone + '</div>' : '') +
@@ -876,7 +901,7 @@ function renderStats(s) {
     '<div class="stat-card"><div class="stat-label">Paid Out</div><div class="stat-value" style="color:#22d3ee">'+fmt(s.totalPaid)+'</div></div>' +
     '<div class="stat-card"><div class="stat-label">Total Jobs</div><div class="stat-value" style="color:#f97316">'+jobs.length+'</div></div>' +
     '<div class="stat-card"><div class="stat-label">Avg Job</div><div class="stat-value" style="color:#a78bfa">'+fmt(jobs.length?s.totalRev/jobs.length:0)+'</div></div>' +
-    '<div class="stat-card"><div class="stat-label">Repeat Clients</div><div class="stat-value" style="color:#a78bfa">'+jobs.filter(function(j){return j.repeat;}).length+'</div></div>' +
+    '<div class="stat-card"><div class="stat-label">Repeat Clients</div><div class="stat-value" style="color:#a78bfa">'+jobs.filter(function(j){return j.repeat===true;}).length+'</div></div>' +
     '<div class="stat-card"><div class="stat-label">Completed</div><div class="stat-value" style="color:#22c55e">'+jobs.filter(function(j){return j.status==='completed';}).length+'</div></div>' +
     '</div>' +
     '<div class="section-label">Revenue by Job Type</div>' +
@@ -1026,6 +1051,9 @@ function renderSettings() {
     '<div class="config-text">Paste your Google Apps Script web app URL below to sync jobs between devices.</div>' +
     '<div class="form-group"><label class="form-label">Google Apps Script URL</label>' +
     '<input class="form-input" value="'+sheetUrl+'" oninput="saveSheetUrl(this.value)" placeholder="https://script.google.com/macros/s/..."></div>' +
+    '<div class="form-group"><label class="form-label">Sync Key</label>' +
+    '<input class="form-input" type="password" value="'+SECRET_KEY+'" oninput="saveKey(this.value)" placeholder="Ask Tyler for the key"></div>' +
+    (SECRET_KEY ? '' : '<div class="config-text" style="color:#ef4444">No sync key on this device — jobs will not sync until you enter it.</div>') +
     '<button onclick="fetchFromSheet()" style="width:100%;background:transparent;border:1px solid #f9731640;color:#f97316;border-radius:10px;padding:12px;font-family:\'IBM Plex Mono\',monospace;font-size:11px;cursor:pointer;letter-spacing:0.1em;margin-bottom:8px">TEST CONNECTION</button>' +
     '</div>' +
     '<div class="config-section">' +
