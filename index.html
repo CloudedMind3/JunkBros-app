@@ -722,7 +722,7 @@ function render() {
 
   var navItems = isOwner()
     ? ['dashboard','jobs','stats','checklist','hours','settings']
-    : ['dashboard','jobs','pay','checklist','hours'];
+    : ['dashboard','jobs','pay','checklist','hours','settings'];
   var nav = document.getElementById('bottom-nav');
   nav.innerHTML = navItems.map(function(v) {
     return '<button class="nav-btn ' + (v===currentPage?'':'inactive') + '" style="' + (v===currentPage?'border-color:'+color+';color:'+color+';background:'+color+'18':'') + '" onclick="setPage(\'' + v + '\')">' + v + '</button>';
@@ -739,7 +739,7 @@ function render() {
   else renderPay(s);
   renderChecklist();
   renderHours(color);
-  if (isOwner()) renderSettings();
+  renderSettings();
 }
 
 function syncBanner() {
@@ -1043,12 +1043,10 @@ function renderHours(color) {
     logHtml;
 }
 
-function renderSettings() {
-  var el = document.getElementById('page-settings');
-  el.innerHTML = '<div class="section-label">Settings</div>' +
-    '<div class="config-section">' +
+function syncSectionHtml() {
+  return '<div class="config-section">' +
     '<div class="config-title">Google Sheets Sync</div>' +
-    '<div class="config-text">Paste your Google Apps Script web app URL below to sync jobs between devices.</div>' +
+    '<div class="config-text">Enter the sync key Tyler gave you so your jobs and hours sync to the shared Sheet.</div>' +
     '<div class="form-group"><label class="form-label">Google Apps Script URL</label>' +
     '<input class="form-input" value="'+sheetUrl+'" oninput="saveSheetUrl(this.value)" placeholder="https://script.google.com/macros/s/..."></div>' +
     '<div class="form-group"><label class="form-label">Sync Key</label>' +
@@ -1062,7 +1060,17 @@ function renderSettings() {
     '<div class="stat-card"><div class="stat-label">Last Synced</div><div class="stat-value" style="font-size:14px;color:'+(lastSynced?'#22c55e':'#6b7280')+'">'+(lastSynced?(fmtTime(lastSynced)+' '+fmtDate(lastSynced)):'NEVER')+'</div></div>' +
     '<div class="stat-card"><div class="stat-label">Pending Changes</div><div class="stat-value" style="font-size:14px;color:'+(pendingSync?'#ef4444':'#22c55e')+'">'+(pendingSync?'YES — WILL RETRY':'NONE')+'</div></div>' +
     '</div>' +
-    '</div>' +
+    '</div>';
+}
+
+function renderSettings() {
+  var el = document.getElementById('page-settings');
+  if (!isOwner()) {
+    el.innerHTML = '<div class="section-label">Settings</div>' + syncSectionHtml();
+    return;
+  }
+  el.innerHTML = '<div class="section-label">Settings</div>' +
+    syncSectionHtml() +
     '<div class="config-section">' +
     '<div class="config-title">Local Data</div>' +
     '<div class="config-text">Jobs are saved locally on this device. Connect Google Sheets to share with crew.</div>' +
